@@ -1,0 +1,22 @@
+@charset "UTF-8";
+:root{--float-bg:#202634;--float-edge-text:#A1AEC5;--float-edge-line:#536583}
+:root[data-snow-theme=day]{--float-bg:#F4F8FF;--float-edge-text:#7A8DAA;--float-edge-line:#BBCDE5}
+.snow-theme .floating-reader,.snow-theme .floating-reader>.floating-bunny{width:60px;height:74px}
+.snow-theme .floating-reader>#float-unread{left:42px;top:0;min-width:18px;height:18px;font-size:9px}
+.snow-theme .float-stream{width:234px;max-width:calc(100vw - 24px);filter:none;pointer-events:none}
+.snow-theme .float-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:0 12px 3px 0;pointer-events:none}
+.snow-theme .float-toolbar button{display:grid;place-items:center;width:26px;height:26px;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--float-bg);color:var(--muted);pointer-events:auto}
+.snow-theme .float-toolbar button:hover,.snow-theme .float-toolbar button:focus-visible{color:var(--text);border-color:var(--bubble-line)}
+.snow-theme .float-toolbar svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.snow-theme .float-viewport,.snow-theme .float-viewport.sliced{max-height:34dvh;mask-image:none;-webkit-mask-image:none;transition:none;pointer-events:auto;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.snow-theme .float-list{align-items:flex-end;gap:8px;padding:6px 12px 6px 2px}
+.snow-theme .float-card{position:relative;display:block;width:fit-content;max-width:min(220px,100%);min-width:0;margin:0;padding:8px 11px;text-align:left;border:1.5px solid var(--bubble-line);border-radius:14px 14px 4px 14px;background:var(--float-bg);background-image:none;backdrop-filter:none;box-shadow:0 2px 3px #050A151F;opacity:1;scale:1;transform:none;transform-origin:right center;transition:transform .16s ease,border-color .16s ease,color .16s ease;animation:snowFloatPop .28s cubic-bezier(.2,.9,.3,1.2);flex-shrink:0;pointer-events:auto}
+.snow-theme .float-card:hover,.snow-theme .float-card:focus-visible{background:var(--float-bg);border-color:var(--self-line)}
+.snow-theme .float-card-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:3.3em;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:1.65;color:var(--text);font-weight:400}
+.snow-theme .float-card-text b{font-size:11px;color:var(--secondary);font-weight:500}
+.snow-theme .float-reader-dot{display:inline-block;width:4px;height:4px;margin:0 5px 2px 0;background:var(--reader-color,var(--snow));border-radius:50%}
+.snow-theme .float-card.edge-peek{opacity:1;scale:1;transform:translateX(10px) scale(.92);background:var(--float-bg);border-color:var(--float-edge-line)}
+.snow-theme .float-card.edge-peek .float-card-text,.snow-theme .float-card.edge-peek .float-card-text b{color:var(--float-edge-text)}
+.snow-theme .float-card.is-latest:after{content:"";position:absolute;right:7px;top:-4px;width:9px;height:8px;background:var(--snow);clip-path:polygon(0 15%,20% 0,50% 25%,80% 0,100% 15%,100% 45%,50% 100%,0 45%);pointer-events:none}
+@keyframes snowFloatPop{from{translate:0 9px}to{translate:0 0}}
+@media(prefers-reduced-motion:reduce){.snow-theme .float-card{animation:none;transition:none}}

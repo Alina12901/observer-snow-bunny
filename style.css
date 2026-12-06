@@ -1,0 +1,10 @@
+#observer-snow-host{position:fixed;inset:0 auto auto 0;width:100vw;height:100vh;height:100dvh;z-index:1100;pointer-events:none;overflow:visible}
+.observer-floor-button{display:inline-flex;align-items:center;gap:4px;font:11px/1.5 system-ui,sans-serif;padding:3px 8px;margin:7px 4px 0 0;border:1px solid #6E89BD;border-radius:7px;background:#202634;color:#DDE6F7;cursor:pointer}
+#observer-extension-setting .observer-setting-buttons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#observer-extension-setting small{display:block;line-height:1.7;opacity:.8}
+#observer-extension-setting .observer-update-line{display:flex;align-items:center;gap:8px;margin-top:7px;min-height:21px}
+#observer-extension-setting .observer-update-status{padding:0;border:0;background:none;font-size:12px;color:var(--SmartThemeBodyColor);text-align:left}
+#observer-extension-setting .observer-update-status.update-available{color:#6FA8FF!important;font-weight:600;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+#observer-extension-setting .observer-update-status.updated{color:#78C6A3!important}
+#observer-extension-setting .observer-update-status.error{color:#D5A2B8!important}
+#observer-extension-setting .observer-update-spinner{font-size:11px;opacity:.65}

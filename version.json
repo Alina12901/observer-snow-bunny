@@ -1,0 +1,15 @@
+{
+  "version": "0.3.0",
+  "releasedAt": "2026-12-06",
+  "notes": [
+    "新增仓库安装与酒馆原生 Git 更新",
+    "扩展栏显示蓝色新版本提示和一键更新入口",
+    "新增官方源、国内镜像和 jsDelivr 三路版本检查",
+    "新增国内镜像安装链接复制按钮"
+  ],
+  "repository": "https://github.com/Alina12901/observer-snow-bunny",
+  "install": "https://github.com/Alina12901/observer-snow-bunny",
+  "installMirror": "https://gh-proxy.org/https://github.com/Alina12901/observer-snow-bunny.git",
+  "download": "https://github.com/Alina12901/observer-snow-bunny/archive/refs/heads/main.zip",
+  "downloadMirror": "https://gh-proxy.org/https://github.com/Alina12901/observer-snow-bunny/archive/refs/heads/main.zip"
+}
