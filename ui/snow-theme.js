@@ -43,11 +43,22 @@
   const floatButton=document.querySelector('#floating-reader');floatButton.querySelector('svg').replaceWith(image('launcher-head','','floating-bunny'));
   floatButton.querySelector(':scope>span').classList.add('visually-hidden');floatButton.title='点开吐槽 · 拖动换位置';
   function avatar(name,id='mixed'){const key=variant(id);const el=document.createElement('span');el.className='snow-avatar avatar-'+key;el.append(sprite(key,name+' · '+outfits[key].name));return el;}
+  const avatarRoots=new WeakSet();
+  function viewportAvatar(root){
+    const entries=[...root.querySelectorAll('.message.assistant')],bounds=root.getBoundingClientRect(),top=bounds.top+2;
+    for(const el of entries){el.classList.remove('viewport-avatar');el.style.removeProperty('--viewport-avatar-top');}
+    if(!root.clientHeight)return;
+    const first=entries.find(el=>{const r=el.getBoundingClientRect();return r.bottom>top+8&&r.top<bounds.bottom-8;});
+    if(!first)return;
+    const rect=first.getBoundingClientRect();if(first.classList.contains('continued')||rect.top<top){first.classList.add('viewport-avatar');first.style.setProperty('--viewport-avatar-top',Math.max(0,Math.min(rect.height-24,top-rect.top))+'px');}
+  }
   function groupMessages(root,messages){
     const entries=[...root.querySelectorAll('.message')];const byId=new Map(messages.map(m=>[m.id,m]));
     entries.forEach((el,i)=>{const msg=byId.get(el.dataset.message);if(!msg)return;const previous=byId.get(entries[i-1]?.dataset.message),next=byId.get(entries[i+1]?.dataset.message);const same=(a,b)=>a&&b&&a.role===b.role&&a.role!=='notice'&&(a.name||'')===(b.name||'')&&(!a.replyGroup||!b.replyGroup||a.replyGroup===b.replyGroup);
       const start=!same(previous,msg)||Boolean(msg.label);const end=!same(msg,next)||Boolean(next?.label);el.classList.toggle('group-start',start);el.classList.toggle('group-end',end);el.classList.toggle('continued',!start);
     });
+    if(!avatarRoots.has(root)){avatarRoots.add(root);let frame=0;const update=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;viewportAvatar(root);});};root.addEventListener('scroll',update,{passive:true});new ResizeObserver(update).observe(root);}
+    viewportAvatar(root);
   }
   const replacements=[['.update-orbit','snow'],['.chat-intro>span','moon'],['.brand-mark','bunny'],['.note-icon','book'],['.end-flower','snow'],['.model-entry-icon','layers'],['.small-leaf','snow']];
   function nodes(root,selector){return [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];}
