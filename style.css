@@ -8,3 +8,5 @@
 #observer-extension-setting .observer-update-status.updated{color:#78C6A3!important}
 #observer-extension-setting .observer-update-status.error{color:#D5A2B8!important}
 #observer-extension-setting .observer-update-spinner{font-size:11px;opacity:.65}
+#observer-extension-setting .observer-update-badge{padding:0 6px;border:0;background:none;font-size:11px;color:#6FA8FF!important;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+#observer-extension-setting [hidden]{display:none!important}
