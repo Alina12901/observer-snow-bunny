@@ -3,7 +3,7 @@ import {TaskManager} from './task-manager.js';
 import {openCredentialStore} from './credential-store.js';
 import './ui/float-carousel.js';
 import './ui/rabbit-art.js';
-const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.5.4';
+const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.5.5';
 const REPOSITORY='https://github.com/Alina12901/observer-snow-bunny';
 const MIRROR_REPOSITORY='https://gh-proxy.org/https://github.com/Alina12901/observer-snow-bunny.git';
 const UPDATE_SOURCES=[

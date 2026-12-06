@@ -30,8 +30,8 @@ body.snow-theme{font:12px/1.55 var(--sans);background:var(--surface)}
 /* Native 16px font, visually scaled to 13px without changing page zoom. */
 .snow-theme .input-box textarea{position:absolute;left:0;top:50%;width:123.076923%;font-size:16px;line-height:29.538462px;min-height:29.538462px;height:29.538462px;max-height:29.538462px;padding:0;resize:none;transform:translateY(-50%) scale(.8125);transform-origin:left center;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .snow-theme .input-box textarea::placeholder{color:color-mix(in srgb,var(--muted) 65%,transparent);opacity:1}
-.snow-theme .send-button{width:24px;height:24px;min-width:24px;border-radius:7px}
-.snow-theme .send-button svg{width:15px;height:15px}
+.snow-theme .send-button{width:24px;height:24px;min-width:24px;flex:0 0 24px;display:grid;place-items:center;align-self:center;padding:0;line-height:0;border-radius:7px}
+.snow-theme .send-button svg{width:15px;height:15px;display:block;margin:0;pointer-events:none}
 .snow-theme .comment-card{padding:7px 9px;margin-bottom:7px;border-radius:11px}
 .snow-theme .comment-card-head{gap:5px;margin-bottom:5px}
 .snow-theme .reader-avatar,.snow-theme .reader-avatar>.buddy-sprite{width:24px;height:24px}
