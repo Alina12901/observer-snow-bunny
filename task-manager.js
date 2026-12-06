@@ -26,4 +26,5 @@ export class TaskManager{
   for(const job of jobs)job.controller.abort(new Error(message));
   this.notify();
  }
+ clearErrors(){this.errors.clear();this.notify();}
 }

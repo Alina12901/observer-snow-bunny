@@ -38,7 +38,7 @@
   state.settings.sideApi = { endpoint: '', model: '', ...state.settings.sideApi };
   delete state.settings.sideApi.apiKey;
   delete state.settings.sideApi.key;
-  state.settings.apiProfiles = Array.isArray(state.settings.apiProfiles) ? state.settings.apiProfiles.map(p => ({ id: String(p.id), name: String(p.name || '副 API'), endpoint: String(p.endpoint || ''), model: String(p.model || ''), models: Array.isArray(p.models) ? p.models.filter(m => typeof m === 'string') : [], modelsFor: String(p.modelsFor || '') })) : [];
+  state.settings.apiProfiles = Array.isArray(state.settings.apiProfiles) ? state.settings.apiProfiles.map(p => ({ id: String(p.id), name: String(p.name || '副 API'), endpoint: String(p.endpoint || ''), model: String(p.model || ''), models: Array.isArray(p.models) ? p.models.filter(m => typeof m === 'string') : [], modelsFor: String(p.modelsFor || ''),stream:p.stream!==false })) : [];
   if (!state.settings.apiProfiles.length && state.settings.sideApi.endpoint) state.settings.apiProfiles.push({ id: 'legacy-api', name: '独立副 API', endpoint: state.settings.sideApi.endpoint, model: state.settings.sideApi.model, models: [], modelsFor: '' });
   state.settings.defaultApiId ||= state.settings.apiProfiles[0]?.id || '';
   state.settings.routes ||= {};
@@ -200,13 +200,14 @@
   }
   function renderTaskStatus(){
     if(!$('#generation-status'))return;
-    const statuses=Host.taskStatuses(),rows=[];
-    for(const value of Object.values(statuses)){for(const task of value.tasks)rows.push((task.status==='queued'?'等待主模型 · ':'')+task.label);if(!value.tasks.length&&value.error)rows.push(value.error.message);}
-    if(liveSnapshot.busy)rows.push('酒馆正文正在生成...');
+    const statuses=Host.taskStatuses(),rows=[];let running=false;
+    for(const value of Object.values(statuses)){for(const task of value.tasks){running=true;rows.push({text:task.label,error:false});}if(!value.tasks.length&&value.error)rows.push({text:value.error.label.replace(/^正在/,'')+'失败：'+value.error.message,error:true});}
+    if(liveSnapshot.busy)rows.push({text:'酒馆正文正在生成...',error:false});
     const bars=[$('#generation-status')];
     for(const dialog of $$('dialog')){let bar=$('.generation-status',dialog);if(!bar){bar=element('section','generation-status');bar.hidden=true;$('.sheet-heading',dialog)?.after(bar);}bars.push(bar);}
-    for(const bar of bars){bar.hidden=!rows.length;bar.replaceChildren();if(!rows.length)continue;const list=element('div','generation-status-list');for(const text of rows){const line=element('span','',text);line.title=text;list.append(line);}const reset=element('button','generation-reset','强行重置状态');reset.type='button';reset.dataset.action='reset-generation';bar.append(list,reset);}
+    for(const bar of bars){bar.hidden=!rows.length;bar.replaceChildren();if(!rows.length)continue;const list=element('div','generation-status-list');for(const item of rows){const line=element('span',item.error?'task-error':'',item.text);list.append(line);}bar.append(list);if(running){const reset=element('button','generation-reset','取消插件任务');reset.type='button';reset.dataset.action='reset-generation';bar.append(reset);}else if(rows.some(r=>r.error)){const dismiss=element('button','generation-reset','知道了');dismiss.type='button';dismiss.addEventListener('click',()=>Host.clearErrors());bar.append(dismiss);}}
   }
+
   function resetGeneration(){
     for(const rec of Object.values(state.stories))for(const thread of Object.values(rec.buddyStates||{})){if(thread.pendingPrivate)thread.pendingPrivate.held=true;}
     pausePending();Host.resetTasks();liveSnapshot.busy=Host.snapshot().busy;renderTaskStatus();toast('状态已重置，旧结果会被忽略；需要的消息请手动重试。');
@@ -607,7 +608,7 @@
   function stashProfile() {
     const p = draftProfile(); if (!p) return;
     p.name = $('#api-profile-name').value.trim() || '副 API';
-    p.endpoint = $('#side-api-url').value.trim(); p.model = $('#side-api-model').value.trim();
+    p.endpoint = $('#side-api-url').value.trim(); p.model = $('#side-api-model').value.trim();p.stream=$('#api-response-mode').value==='stream';
     modelDraft.keys.set(p.id, $('#side-api-key').value.trim());
     modelDraft.defaultApiId = $('#default-api-select').value || modelDraft.defaultApiId;
   }
@@ -629,7 +630,7 @@
     ['#api-profile-name', '#side-api-url', '#side-api-model', '#side-api-key', '#fetch-models', '#check-api-config', '#model-search'].forEach(id => { $(id).disabled = !p; });
     if (!p) { $('#api-profile-name').value = ''; $('#side-api-url').value = ''; $('#side-api-model').value = ''; $('#side-api-key').value = ''; $('#model-results').replaceChildren(element('div', 'model-results-empty', '点击“新增”添加一个连接。')); $('#model-fetch-status').textContent = '连接库为空，可以新增副 API。'; return; }
     $('#api-profile-name').value = p.name; $('#side-api-url').value = p.endpoint; $('#side-api-model').value = p.model; $('#side-api-key').value = modelDraft.keys.get(p.id) || '';
-    $('#model-search').value = ''; $('#api-check-status').hidden = true; maskApiKey();
+    $('#api-response-mode').value=p.stream===false?'json':'stream';$('#model-search').value = ''; $('#api-check-status').hidden = true; maskApiKey();
     $('#model-fetch-status').textContent = p.models.length && p.modelsFor === p.endpoint ? `${p.models.length} 个模型 · 列表已保留，可重新拉取` : '填好地址和密钥后，自动获取模型列表。';
     renderModelResults();
     if (p.endpoint && !p.models.length && !normalizeApi(p.endpoint).error) scheduleModelDiscovery();
@@ -793,6 +794,7 @@
     const independentPanel = $('#independent-model-panel'); library.append(independentPanel); independentPanel.hidden = false;
     $('.model-panel-heading', library).before($('#connection-tools-template').content.cloneNode(true));
     const modelLabel = $('label[for=side-api-model]', library); modelLabel.before($('#model-picker-template').content.cloneNode(true)); modelLabel.firstChild.textContent = '模型 ID（选中后自动填写，也可手动输入）';
+    const responseLabel=element('label','field-label','接口接收方式'),responseMode=element('select');responseMode.id='api-response-mode';for(const [value,title] of [['stream','流式（兼容思考模型，保留错误详情）'],['json','非流式（接口不支持流式时使用）']]){const option=element('option','',title);option.value=value;responseMode.append(option);}responseLabel.append(responseMode);library.append(responseLabel);responseMode.addEventListener('change',stashProfile);
     const editKey=element('button','','修改');editKey.id='edit-api-key';editKey.type='button';$('#toggle-api-key',library).before(editKey);
     $('#side-api-key', library).placeholder = '填写一次，本浏览器记住';$('#api-key-hint',library).textContent='保存后刷新仍保留。默认锁定，点“修改”才编辑；JSON备份不带密钥。';
     $('#model-dialog .model-preview-note p').textContent='主模型沿用酒馆连接；副 API 密钥单独保存在当前浏览器，刷新仍保留，JSON备份不包含密钥。';
@@ -809,9 +811,20 @@
     const capLabel=element('label','field-label','生成上限（含模型推理 token）'),cap=element('select');cap.id='request-token-cap';for(const n of [1024,2048,4096,8192,16384,32768]){const o=element('option','',String(n));o.value=n;cap.append(o);}capLabel.append(cap);
     const timeLabel=element('label','field-label','超时取消'),time=element('select');time.id='request-timeout';for(const n of [40,90,180,300]){const o=element('option','',n+' 秒');o.value=n*1000;time.append(o);}timeLabel.append(time);
     limits.append(capLabel,timeLabel,element('p','model-field-hint','回复仍按短气泡控制；此上限也包含推理额度，并非每次用满。40秒提示等待较久，到所选时限取消。失败不自动重试。保存后生效。'));body.append(limits);
-    const result=element('p','model-field-hint');result.id='connection-test-result';result.setAttribute('role','status');body.append(result);
-    for(const [panel,global] of [[defaultPanel,true],[library,false]]){const button=element('button','outline-button',global?'测试主模型（1次请求）':'测试此副 API（1次请求）');button.type='button';button.id=global?'test-main-connection':'test-side-connection';panel.append(button);button.addEventListener('click',async()=>{if(!global){stashProfile();const parsed=checkSideApi();if(parsed.error)return showApiCheck(parsed);}button.disabled=true;result.textContent='正在通过酒馆服务端测试，正文生成不受影响…';const draft=modelDraft;try{const p=draftProfile(),answer=await Host.testConnection({global,profile:p,key:modelDraft?.keys.get(p?.id)||''});if(modelDraft===draft)result.textContent='连接成功：'+answer.slice(0,100);}catch(error){if(modelDraft===draft)result.textContent=error.message;}finally{button.disabled=false;}});}
-    const diagnostic=element('button','text-button','查看最近请求诊断（不含密钥/正文）');diagnostic.type='button';body.append(diagnostic);diagnostic.addEventListener('click',()=>{result.textContent=Host.diagnostics().map(d=>[d.model,d.httpStatus?'HTTP '+d.httpStatus:'未收到响应',Math.round(d.elapsedMs/1000)+'秒',d.ok?'有正文':d.error,d.finishReason||''].join(' · ')).join('\n')||'还没有请求记录。';result.style.whiteSpace='pre-wrap';});
+    const result=element('div','connection-test-result');result.id='connection-test-result';result.setAttribute('role','status');body.append(result);
+    const testButtons=[];
+    for(const [panel,global] of [[defaultPanel,true],[library,false]]){
+      const button=element('button','outline-button',global?'测试当前主模型（1次请求）':'测试此副 API（1次请求）');button.type='button';button.id=global?'test-main-connection':'test-side-connection';panel.append(button);testButtons.push(button);
+      button.addEventListener('click',async()=>{
+        if(!global){stashProfile();const parsed=checkSideApi();if(parsed.error)return showApiCheck(parsed);}
+        for(const b of testButtons)b.disabled=true;button.after(result);result.dataset.state='running';const model=global?Host.connection().model:draftProfile()?.model;result.textContent='正在测试 '+model+'…';result.scrollIntoView({block:'nearest'});const draft=modelDraft;
+        try{const p=draftProfile(),answer=await Host.testConnection({global,profile:p,key:modelDraft?.keys.get(p?.id)||''});if(modelDraft===draft){result.dataset.state='success';result.textContent=model+' 连接成功，已返回正文：'+answer.slice(0,100);}}
+        catch(error){if(modelDraft===draft){result.dataset.state='error';result.textContent=model+' 连接失败：'+error.message;}}
+        finally{for(const b of testButtons)b.disabled=false;if(modelDraft===draft)result.scrollIntoView({block:'nearest'});}
+      });
+    }
+    const diagnostic=element('button','text-button','查看最近请求详情');diagnostic.type='button';body.append(diagnostic);diagnostic.addEventListener('click',()=>{diagnostic.after(result);result.dataset.state='diagnostic';const nl=String.fromCharCode(10);result.textContent=Host.diagnostics().map(d=>[d.model+' · '+(d.ok?'成功':'失败')+' · '+Math.round(d.elapsedMs/1000)+'秒',d.httpStatus?'酒馆 HTTP '+d.httpStatus+(d.httpStatus===200&&!d.ok?'（仅表示酒馆已应答，模型请求失败）':''):'未收到酒馆响应',d.ok?'已返回正文'+(d.finishReason?' · '+d.finishReason:''):d.error].join(nl)).join(nl+nl)||'还没有请求记录。';result.scrollIntoView({block:'nearest'});});
+
     refreshRoutingLabels();
   }
   function profileFor(id, profiles = state.settings.personaProfiles) {

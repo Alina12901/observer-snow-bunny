@@ -77,7 +77,7 @@ body.snow-theme{font:12px/1.55 var(--sans);background:var(--surface)}
 .snow-theme .author-reply-form .reply-input-wrap textarea{position:absolute;left:0;top:50%;width:123.076923%;height:39.384615px;min-height:39.384615px;max-height:39.384615px;padding:6px 8px;font-size:16px;line-height:26px;border:0;resize:none;transform:translateY(-50%) scale(.8125);transform-origin:left center;overflow-y:auto;scrollbar-width:none}
 .generation-status{display:flex;align-items:center;gap:6px;flex-shrink:0;min-height:28px;padding:4px 8px;background:var(--surface-soft);border-bottom:1px solid var(--line);color:var(--secondary)}
 .generation-status[hidden]{display:none!important}.generation-status-list{display:flex;flex:1;min-width:0;flex-direction:column;max-height:66px;overflow:auto}
-.generation-status-list span{display:block;font-size:10px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.generation-status-list span{display:block;font-size:10px;line-height:16px;overflow-wrap:anywhere;white-space:normal}
 .snow-theme .generation-reset{flex-shrink:0;color:var(--snow);font-size:9px;line-height:1.5;padding:2px 0;text-decoration:underline}
 .snow-theme .companion-avatar{display:flex;align-items:center;justify-content:center;padding:0;position:relative;transform:none;rotate:none}
 .snow-theme .companion-avatar>.buddy-sprite{position:static;inset:auto;width:26px;height:26px;display:flex;align-items:center;justify-content:center;transform:none;rotate:none;background:transparent!important;border:0;box-shadow:none;margin:0}
@@ -89,3 +89,6 @@ body.snow-theme{font:12px/1.55 var(--sans);background:var(--surface)}
 .follow-status{width:100%;min-height:20px;height:20px;flex-shrink:0;padding:2px 9px;text-align:left;font-size:9px;line-height:15px;color:var(--muted);background:var(--surface-soft);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .follow-status[data-mode=manual],.follow-status[data-mode=paused]{color:var(--snow)}
 .phone-forehead .earpiece{position:absolute;left:50%;transform:translateX(-50%)}
+.connection-test-result{margin:8px 0 12px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);font-size:11px;line-height:1.65;color:var(--secondary);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.connection-test-result:empty{display:none}.connection-test-result[data-state=error]{border-color:var(--self-line);color:var(--text)}
+.snow-theme .sheet .generation-status{align-items:flex-start;max-height:104px}.snow-theme .sheet .generation-status-list{max-height:94px}

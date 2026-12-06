@@ -1,9 +1,9 @@
-import {apiFetch,serverRequest,mainRequestBody} from './api.js';
+import {apiFetch,serverRequest,nativeRequestBody} from './api.js';
 import {TaskManager} from './task-manager.js';
 import {openCredentialStore} from './credential-store.js';
 import './ui/float-carousel.js';
 import './ui/rabbit-art.js';
-const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.5.5';
+const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.5.6';
 const REPOSITORY='https://github.com/Alina12901/observer-snow-bunny';
 const MIRROR_REPOSITORY='https://gh-proxy.org/https://github.com/Alina12901/observer-snow-bunny.git';
 const UPDATE_SOURCES=[
@@ -23,7 +23,7 @@ async function init(){
  $('.float-toolbar [data-action=replay]').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg>';$('.float-toolbar [data-action=hide]').innerHTML='<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>';
  let receiver=null,view={},epoch=0,raf=0,drag=null,moved=false,lastBinding='',lastRendered=new Map(),renderTimer=0;const keys=new Map(),transports=new Set(),completedCandidates=new Set();
  let credentialStore=null;try{credentialStore=await openCredentialStore(user);for(const [id,value] of await credentialStore.load())keys.set(id,value);}catch(error){console.warn('[Observer] Credential storage unavailable');}
- const nativeState=await import('/script.js');const {getChatCompletionModel}=await import('/scripts/openai.js');
+ const nativeState=await import('/script.js');const {getChatCompletionModel,createGenerationParameters}=await import('/scripts/openai.js');
  const nativeBusy=()=>Boolean(nativeState.is_send_press||context().streamingProcessor&&!context().streamingProcessor.isFinished&&!context().streamingProcessor.isStopped);
  const requestOptions=()=>({headers:context().getRequestHeaders(),timeoutMs:Math.max(40000,Math.min(300000,Number(prefs.requestTimeoutMs)||180000))});
  const diagnostics=[];const onDiagnostic=item=>{diagnostics.push(item);if(diagnostics.length>12)diagnostics.shift();};
@@ -82,10 +82,10 @@ async function init(){
    if(route.group==='global'){
     const c=context();if(c.mainApi!=='openai')throw new Error('跟随主模型目前需要酒馆“聊天补全”连接；当前为文本补全，请为雪兔设置独立副 API。');
     const settings=structuredClone(c.chatCompletionSettings),model=getChatCompletionModel(settings);
-    text=await serverRequest(mainRequestBody(settings,model,messages,cap),options);
+    text=await serverRequest(await nativeRequestBody(settings,model,messages,cap,createGenerationParameters),options);
    }else{
     const p=route.profile;if(!p)throw new Error('副 API 连接不存在。');
-    text=await apiFetch(p.endpoint,keys.get(p.id)||'',{messages,model:route.model,maxTokens:cap,...options});
+    text=await apiFetch(p.endpoint,keys.get(p.id)||'',{messages,model:route.model,maxTokens:cap,stream:p.stream!==false,...options});
    }
    check();if(generation!==epoch)throw new Error('任务已重置，忽略旧回复。');return text;
   }finally{signal.removeEventListener('abort',abort);transports.delete(controller);}
@@ -95,8 +95,8 @@ async function init(){
  api.isOpen=()=>!drawer.hidden;
  api.saveKeys=async entries=>{if(!credentialStore)throw new Error('密钥未能保存到本地，请检查浏览器站点存储。');await credentialStore.save(entries);keys.clear();for(const [id,value] of entries)if(value)keys.set(id,value);};
  api.runTask=(kind,key,label,work)=>tasks.run(kind,key,label,work,requestOptions());api.diagnostics=()=>structuredClone(diagnostics);api.connection=()=>{const c=context();return {mainApi:c.mainApi,source:c.chatCompletionSettings?.chat_completion_source,model:c.mainApi==='openai'?getChatCompletionModel(c.chatCompletionSettings):''};};api.taskActive=(kind,key)=>tasks.active(kind,key);api.taskStatuses=()=>tasks.snapshot();
- api.resetTasks=()=>{api.abort();publish('sync');return tasks.snapshot();};
- api.testConnection=({profile,key,global=false})=>tasks.run('chatReplyStatus','connection-test','正在测试模型连接...',async task=>{const options={...requestOptions(),signal:task.signal,onDiagnostic},messages=[{role:'user',content:'只回复两个字：收到。不要解释。'}],cap=Number(prefs.modelRequestTokens)||4096;if(global){const c=context();if(c.mainApi!=='openai')throw new Error('当前不是聊天补全连接，请设置独立副 API。');return serverRequest(mainRequestBody(structuredClone(c.chatCompletionSettings),getChatCompletionModel(c.chatCompletionSettings),messages,cap),options);}return apiFetch(profile.endpoint,key,{model:profile.model,messages,maxTokens:cap,...options});},requestOptions());
+ api.clearErrors=()=>tasks.clearErrors();api.resetTasks=()=>{api.abort();publish('sync');return tasks.snapshot();};
+ api.testConnection=({profile,key,global=false})=>tasks.run('chatReplyStatus','connection-test','正在测试模型连接...',async task=>{const options={...requestOptions(),signal:task.signal,onDiagnostic},messages=[{role:'user',content:'只回复两个字：收到。不要解释。'}],cap=Number(prefs.modelRequestTokens)||4096;if(global){const c=context();if(c.mainApi!=='openai')throw new Error('当前不是聊天补全连接，请设置独立副 API。');return serverRequest(await nativeRequestBody(structuredClone(c.chatCompletionSettings),getChatCompletionModel(c.chatCompletionSettings),messages,cap,createGenerationParameters),options);}return apiFetch(profile.endpoint,key,{model:profile.model,messages,maxTokens:cap,stream:profile.stream!==false,...options});},requestOptions());
  const types=ctx.eventTypes||ctx.event_types,on=(name,fn)=>{if(name)ctx.eventSource.on(name,fn);};
  function queueCompleted(id,type){
   if(type==='first_message'||type==='quiet')return;
