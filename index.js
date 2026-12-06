@@ -1,7 +1,7 @@
 import {apiFetch} from './api.js';
 import './ui/float-carousel.js';
 import './ui/rabbit-art.js';
-const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.4.0';
+const BASE=new URL('.',import.meta.url),context=()=>window.SillyTavern?.getContext?.(),CURRENT_VERSION='0.5.0';
 const REPOSITORY='https://github.com/Alina12901/observer-snow-bunny';
 const MIRROR_REPOSITORY='https://gh-proxy.org/https://github.com/Alina12901/observer-snow-bunny.git';
 const UPDATE_SOURCES=[

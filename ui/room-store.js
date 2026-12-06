@@ -5,6 +5,7 @@
   const clone = value => structuredClone(value);
   const keyOf = row => JSON.stringify(row.id);
   const bytes = row => new Blob([JSON.stringify(row)]).size;
+  const validReply = item => typeof item==='string'||Boolean(item&&typeof item==='object'&&!Array.isArray(item)&&typeof item.id==='string'&&['user','reader','bystander'].includes(item.role)&&typeof item.author==='string'&&typeof item.text==='string'&&(item.replyTo==null||typeof item.replyTo==='string'));
   const stripSecrets = value => {
     if (Array.isArray(value)) return value.map(stripSecrets);
     if (!value || typeof value !== 'object') return value;
@@ -86,7 +87,8 @@
           else if (name !== 'cache' || row.kind !== 'model-list' || row.id[0] !== 'models') throw new Error('记录未绑定房间。');
         }
         if (name === 'buddy_chats' && (typeof row.data?.id !== 'string' || row.id[1] !== row.data.id || typeof row.data.text !== 'string' || !['assistant', 'user', 'divider', 'notice'].includes(row.data.role) || !Number.isInteger(row.order))) throw new Error('私聊记录格式无效。');
-        if (name === 'bubbles' && (typeof row.data?.id !== 'string' || row.id[1] !== row.data.id || !['cp','detail','roast','eager'].includes(row.data.type) || typeof row.data.text !== 'string' || typeof row.data.quote !== 'string' || !Array.isArray(row.data.replies) || row.data.replies.some(t => typeof t !== 'string') || !Number.isInteger(row.data.floor))) throw new Error('吐槽记录格式无效。');
+        if (name === 'bubbles' && (typeof row.data?.id !== 'string' || row.id[1] !== row.data.id || !['cp','detail','roast','eager'].includes(row.data.type) || typeof row.data.text !== 'string' || typeof row.data.quote !== 'string' || !Array.isArray(row.data.replies) || row.data.replies.some(t => !validReply(t)) || !Number.isInteger(row.data.floor))) throw new Error('吐槽记录格式无效。');
+        if(name==='bubbles'&&row.data.replyRequest){const p=row.data.replyRequest;if(!['pending','paused','error'].includes(p.status)||typeof p.id!=='string'||typeof p.userId!=='string'||typeof p.text!=='string')throw new Error('楼中楼待回复状态无效。');}
         if (name === 'summaries' && !['story', 'last-request'].includes(row.kind)) throw new Error('总结类型无效。');
         if (name === 'summaries' && row.kind === 'story' && (typeof row.data?.pin !== 'string' || typeof row.data.description !== 'string' || !Array.isArray(row.data.relations) || !Array.isArray(row.data.clues))) throw new Error('剧情总结格式无效。');
         if (name === 'summaries' && row.kind === 'story' && (row.data.relations.some(r => !Array.isArray(r) || r.length < 3 || r.slice(0,3).some(v => typeof v !== 'string')) || row.data.clues.some(r => !Array.isArray(r) || r.length < 4 || r.slice(0,3).some(v => typeof v !== 'string') || !Number.isInteger(r[3])))) throw new Error('人物关系或伏笔格式无效。');
