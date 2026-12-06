@@ -15,6 +15,7 @@
  const earpiece=document.createElement('span');earpiece.className='earpiece';forehead.append(earpiece);const heart=SnowBunnyUI.icon('heart');heart.classList.add('forehead-heart');forehead.append(heart,SnowBunnyUI.icon('battery'),update);document.body.prepend(forehead);
  const header=$('.reader-header'),tools=document.createElement('div');tools.className='phone-tools';
  const status=document.createElement('section');status.id='generation-status';status.className='generation-status';status.hidden=true;status.setAttribute('aria-live','polite');header.after(status);
+ const follow=document.createElement('button');follow.id='follow-status';follow.className='follow-status';follow.type='button';follow.dataset.action='enable-auto-follow';status.after(follow);
  const summarize=document.createElement('button');summarize.type='button';summarize.id='refresh-summary';summarize.dataset.action='refresh-summary';summarize.textContent='更新小记';$('#notes-dialog .sheet-footer').prepend(summarize);
  function tool(title,icon,action){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.dataset.action=action;b.append(SnowBunnyUI.icon(icon));return b;}
  tools.append(tool('本篇小记','book','notes'),tool('房间、存储与设置','layers','phone-tools'),$('#snow-theme-toggle'));header.append(tools);

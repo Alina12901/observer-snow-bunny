@@ -43,23 +43,11 @@
   const floatButton=document.querySelector('#floating-reader');floatButton.querySelector('svg').replaceWith(image('launcher-head','','floating-bunny'));
   floatButton.querySelector(':scope>span').classList.add('visually-hidden');floatButton.title='点开吐槽 · 拖动换位置';
   function avatar(name,id='mixed'){const key=variant(id);const el=document.createElement('span');el.className='snow-avatar avatar-'+key;el.append(sprite(key,name+' · '+outfits[key].name));return el;}
-  const avatarRoots=new WeakSet();
-  const avatarViews=new WeakMap();
-  function viewportAvatar(root){
-    const view=avatarViews.get(root);if(!view)return;const entries=view.entries,bounds=root.getBoundingClientRect(),top=bounds.top+2;
-    let first=null,offset='';
-    if(root.clientHeight){let low=0,high=entries.length;while(low<high){const mid=(low+high)>>>1;if(entries[mid].getBoundingClientRect().bottom<=top+8)low=mid+1;else high=mid;}const candidate=entries[low];if(candidate){const rect=candidate.getBoundingClientRect();if(rect.top<bounds.bottom-8&&(candidate.classList.contains('continued')||rect.top<top)){first=candidate;offset=Math.max(0,Math.min(rect.height-24,top-rect.top))+'px';}}}
-    if(view.active!==first){if(view.active){view.active.classList.remove('viewport-avatar');view.active.style.removeProperty('--viewport-avatar-top');}if(first)first.classList.add('viewport-avatar');view.active=first;view.offset='';}
-    if(first&&view.offset!==offset){first.style.setProperty('--viewport-avatar-top',offset);view.offset=offset;}
-  }
   function groupMessages(root,messages){
-    const entries=[...root.querySelectorAll('.message')];const byId=new Map(messages.map(m=>[m.id,m]));
-    const view=avatarViews.get(root)||{active:null,offset:''};view.entries=entries.filter(el=>el.classList.contains('assistant'));avatarViews.set(root,view);
+    const entries=[...root.querySelectorAll('.message')],byId=new Map(messages.map(m=>[m.id,m]));
     entries.forEach((el,i)=>{const msg=byId.get(el.dataset.message);if(!msg)return;const previous=byId.get(entries[i-1]?.dataset.message),next=byId.get(entries[i+1]?.dataset.message);const same=(a,b)=>a&&b&&a.role===b.role&&a.role!=='notice'&&(a.name||'')===(b.name||'')&&(!a.replyGroup||!b.replyGroup||a.replyGroup===b.replyGroup);
-      const start=!same(previous,msg)||Boolean(msg.label);const end=!same(msg,next)||Boolean(next?.label);el.classList.toggle('group-start',start);el.classList.toggle('group-end',end);el.classList.toggle('continued',!start);
+      el.classList.toggle('group-start',!same(previous,msg)||Boolean(msg.label));el.classList.toggle('group-end',!same(msg,next)||Boolean(next?.label));el.classList.toggle('continued',same(previous,msg)&&!msg.label);
     });
-    if(!avatarRoots.has(root)){avatarRoots.add(root);let frame=0;const update=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;viewportAvatar(root);});};root.addEventListener('scroll',update,{passive:true});new ResizeObserver(update).observe(root);}
-    viewportAvatar(root);
   }
   const replacements=[['.update-orbit','snow'],['.chat-intro>span','moon'],['.brand-mark','bunny'],['.note-icon','book'],['.end-flower','snow'],['.model-entry-icon','layers'],['.small-leaf','snow']];
   function nodes(root,selector){return [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];}

@@ -2,7 +2,7 @@
   'use strict';
   const Host=parent.ObserverSnowHost;
   if(!Host)throw new Error('请从酒馆扩展入口打开追更室。');
-  let liveSnapshot=Host.snapshot(),autoFloor=null;
+  let liveSnapshot=Host.snapshot(),autoFloor=null,followNotice='';
 
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -29,8 +29,11 @@
   const initialMessages = () => [];
   let uid = 0;
   const makeMessage = item => ({ createdAt: new Date().toISOString(), ...item, id: `${Date.now()}-${++uid}`, visible: true });
-  let state=loadedState||defaults();state.settings={...defaults().settings,...state.settings,...Host.prefs()};state.stories||={};state.active='';
+  const hostPrefs=Host.prefs(),lightPrefs=Object.fromEntries(['enabled','floatBubbles','theme','mode','frequency','quota'].filter(key=>hostPrefs[key]!==undefined).map(key=>[key,hostPrefs[key]]));
+  let state=loadedState||defaults();state.settings={...defaults().settings,...state.settings,...lightPrefs};state.stories||={};state.active='';
   state.settings = { ...defaults().settings, ...state.settings };
+  if(loadedState?.settings){for(const key of ['mode','frequency','quota'])if(loadedState.settings[key]!==undefined)state.settings[key]=loadedState.settings[key];}
+  state.autoRequests=0;Host.updatePrefs({mode:state.settings.mode,frequency:state.settings.frequency,quota:state.settings.quota});
   state.settings.modelSource = state.settings.modelSource === 'independent' ? 'independent' : 'global';
   state.settings.sideApi = { endpoint: '', model: '', ...state.settings.sideApi };
   delete state.settings.sideApi.apiKey;
@@ -174,6 +177,26 @@
     syncSocial();
     updateMergeStatus();
     renderTaskStatus();
+    renderFollowStatus();
+  }
+  function renderFollowStatus(){
+    const node=$('#follow-status');if(!node)return;
+    let text=!state.settings.enabled?'追更已关闭':state.settings.mode==='manual'?'手动追更 · 点击开启每楼自动':state.settings.mode==='paused'?'自动追更已暂停 · 点击恢复':followNotice||('自动追更 · 每'+state.settings.frequency+'楼 · 已攒'+(record().autoProgress||0)+'楼');
+    node.textContent=text;node.title=text;node.dataset.mode=state.settings.mode;
+  }
+  function enableAutoFollow(){
+    if(followNotice.includes('API'))return openModelSettings();
+    if(state.settings.mode==='auto'&&!followNotice)return openSettings();
+    state.settings.mode='auto';state.settings.frequency=1;followNotice='';state.autoRequests=0;
+    Host.updatePrefs({mode:'auto',frequency:1});save();refresh();toast('已开启每楼自动追更，按你的额度设置生成。');
+  }
+  function maybeAutoFollow(){
+    if(autoFloor===null||!state.settings.enabled||state.settings.mode!=='auto'||liveSnapshot.busy)return;
+    if(record().autoProgress<state.settings.frequency){renderFollowStatus();return;}
+    if(Host.taskActive('autoRoastStatus','roast:'+state.active)){followNotice='上一批吐槽正在生成，新楼已排队';renderFollowStatus();return;}
+    const groups=commentPlan();if(state.autoRequests+groups.length>state.settings.quota){followNotice='自动额度已用完 · 点击重新开启';autoFloor=null;renderFollowStatus();return;}
+    if(groups.some(g=>g.source==='unconfigured')){followNotice='吐槽未生成 · 先配置读者的API';autoFloor=null;renderFollowStatus();return;}
+    const floor=autoFloor;autoFloor=null;followNotice='';generateComments(floor,true);
   }
   function renderTaskStatus(){
     if(!$('#generation-status'))return;
@@ -318,6 +341,7 @@
   function openReader() { if (!state.settings.enabled) return toast('追更总开关已关闭，请先开启。'); hideFloats(); $('#workspace').classList.remove('reader-hidden', 'mobile-story'); updateTabs(false); bottom(); syncSocial(); if (drawerView === 'comments') observeComments(); }
   function updateTabs(isStory) { $$('.mobile-tabs button').forEach(b => b.classList.toggle('active', isStory ? b.dataset.action === 'mobile-story' : b.dataset.action === 'open-reader')); }
   const actions = {
+    'enable-auto-follow':enableAutoFollow,
     'reset-generation':resetGeneration,'refresh-summary':generateSummary,
     'buddy-menu':openBuddyMenu,'phone-tools':()=>MiniPhoneUI.tools(), guide: () => showDialog('#guide-dialog'), settings: openSettings, 'model-settings': openModelSettings, storage: openStorage, 'new-room': () => openRoomEditor(), notes: () => { renderNotes(); showDialog('#notes-dialog'); }, personas: openPersonas, stories: openStories, catchup: () => catchup(), advance, flush,
     minimize: () => { Host.close(); $('#workspace').classList.add('reader-hidden'); $('#workspace').classList.remove('compact'); updateTabs(true); syncSocial(); },
@@ -339,7 +363,7 @@
   $$('input[name=mode]').forEach(input => input.addEventListener('change', () => { $('#frequency').disabled = input.value !== 'auto'; }));
   $('#save-settings').addEventListener('click', () => {
     state.settings.privateMerge = $('#private-merge-setting').checked; state.settings.streamDemo = false; pausePending();
-    state.settings.mode = $('input[name=mode]:checked').value; state.settings.frequency = Number($('#frequency').value); state.settings.quota = Number($('#quota').value); state.settings.inputBudget = Number($('#input-budget').value); state.settings.outputBudget = Number($('#output-budget').value); state.settings.animation = $('#animation').checked; state.settings.floatBubbles = $('#ambient-setting').checked; Host.updatePrefs({floatBubbles:state.settings.floatBubbles}); if (!state.settings.floatBubbles) hideFloats(); if (!state.settings.animation) flush(); setEnabled($('#enabled-setting').checked, false); save(); refresh(); $('#settings-dialog').close(); toast('设置已保存。');
+    state.settings.mode = $('input[name=mode]:checked').value; state.settings.frequency = Number($('#frequency').value); state.settings.quota = Number($('#quota').value); state.settings.inputBudget = Number($('#input-budget').value); state.settings.outputBudget = Number($('#output-budget').value); state.settings.animation = $('#animation').checked; state.settings.floatBubbles = $('#ambient-setting').checked; followNotice="";Host.updatePrefs({floatBubbles:state.settings.floatBubbles,mode:state.settings.mode,frequency:state.settings.frequency,quota:state.settings.quota}); if (!state.settings.floatBubbles) hideFloats(); if (!state.settings.animation) flush(); setEnabled($('#enabled-setting').checked, false); save(); refresh(); $('#settings-dialog').close(); toast('设置已保存。');
   });
   $('#save-persona').addEventListener('click', () => {
     if (!personaDraft) return; pausePending(); flush(); stashPersonaFields();
@@ -590,6 +614,7 @@
   function ensureProfile() {
     if (!modelDraft.apiProfiles.length) { const id = `api-${Date.now()}-${++uid}`; modelDraft.apiProfiles.push({ id, name: '副 API 1', endpoint: '', model: '', models: [], modelsFor: '' }); modelDraft.defaultApiId ||= id; }
     if (!draftProfile()) selectedApiId = modelDraft.apiProfiles[0].id;
+    if(!modelDraft.apiProfiles.some(p=>p.id===modelDraft.defaultApiId))modelDraft.defaultApiId=modelDraft.apiProfiles[0].id;
   }
   function renderProfileChoices() {
     const select = $('#api-profile-select'); select.replaceChildren();
@@ -648,6 +673,7 @@
   }
   function maskApiKey() {
     $('#side-api-key').type = 'password'; $('#toggle-api-key').textContent = '显示'; $('#toggle-api-key').setAttribute('aria-pressed', 'false'); $('#toggle-api-key').setAttribute('aria-label', '显示 API Key');
+    const locked=Boolean($('#side-api-key').value);$('#side-api-key').readOnly=locked;$('#edit-api-key').disabled=!locked;$('#edit-api-key').textContent=locked?'修改':'编辑中';$('#clear-api-key').disabled=locked;
   }
   function checkSideApi() {
     const endpoint = $('#side-api-url').value.trim(); const model = $('#side-api-model').value.trim(); const parsed = normalizeApi(endpoint);
@@ -677,15 +703,19 @@
     $('#add-api-profile').addEventListener('click', () => { stashProfile(); const id = `api-${Date.now()}-${++uid}`; modelDraft.apiProfiles.push({ id, name: `副 API ${modelDraft.apiProfiles.length + 1}`, endpoint: '', model: '', models: [], modelsFor: '' }); modelDraft.defaultApiId ||= id; selectedApiId = id; loadProfile(); $('#api-profile-name').focus({ preventScroll: true }); });
     $('#remove-api-profile').addEventListener('click', removeProfile);
     $('#toggle-api-key').addEventListener('click', () => { const show = $('#side-api-key').type === 'password'; $('#side-api-key').type = show ? 'text' : 'password'; $('#toggle-api-key').textContent = show ? '隐藏' : '显示'; $('#toggle-api-key').setAttribute('aria-pressed', String(show)); $('#toggle-api-key').setAttribute('aria-label', show ? '隐藏 API Key' : '显示 API Key'); });
-    $('#clear-api-key').addEventListener('click', () => { $('#side-api-key').value = ''; maskApiKey(); });
-    $('#save-model').addEventListener('click', () => {
+    $('#clear-api-key').addEventListener('click', () => { $('#side-api-key').value = '';stashProfile();maskApiKey(); });
+    $('#edit-api-key').addEventListener('click',()=>{$('#side-api-key').readOnly=false;$('#edit-api-key').disabled=true;$('#edit-api-key').textContent='编辑中';$('#clear-api-key').disabled=false;$('#side-api-key').focus({preventScroll:true});});
+    $('#save-model').addEventListener('click', async () => {
       if (modelTab === 'library') stashProfile();
       for (const p of modelDraft.apiProfiles) { const parsed = normalizeApi(p.endpoint); if (parsed.error || !p.model) { modelTab = 'default'; selectedApiId = p.id; selectModelTab('library'); showApiCheck(parsed.error ? parsed : { error: `请为“${p.name}”选择或填写模型名称。`, field: '#side-api-model' }); return; } }
       if (modelDraft.modelSource === 'independent' && !modelDraft.apiProfiles.find(p => p.id === modelDraft.defaultApiId)) { selectModelTab('library'); showApiCheck({ error: '先添加并配置一个默认副 API。', field: '#side-api-url' }); return; }
+      const draft=modelDraft,entries=draft.apiProfiles.map(p=>[p.id,draft.keys.get(p.id)||'']);$('#save-model').disabled=true;
+      try{await Host.saveKeys(entries);}catch(error){$('#save-model').disabled=false;return toast(error.message);}
+      $('#save-model').disabled=false;if(modelDraft!==draft)return;
       state.settings.modelSource = modelDraft.modelSource; state.settings.apiProfiles = structuredClone(modelDraft.apiProfiles); state.settings.defaultApiId = modelDraft.defaultApiId; state.settings.routes = structuredClone(modelDraft.routes);
-      apiKeys.clear(); modelDraft.keys.forEach((key,id)=>{apiKeys.set(id,key);Host.setKey(id,key);});
+      apiKeys.clear();entries.forEach(([id,key])=>apiKeys.set(id,key));
       const defaultProfile = state.settings.apiProfiles.find(p => p.id === state.settings.defaultApiId); state.settings.sideApi = { endpoint: defaultProfile?.endpoint || '', model: defaultProfile?.model || '' };
-      save(); updateModelSummary(); refreshRoutingLabels(); $('#side-api-key').value = ''; maskApiKey(); $('#model-dialog').close(); toast('连接库和搭子分配已保存。');
+      if(!await save())return;updateModelSummary(); refreshRoutingLabels(); $('#side-api-key').value = ''; maskApiKey(); $('#model-dialog').close(); toast('连接库和搭子分配已保存，密钥已记住。');
     });
     $('#model-dialog').addEventListener('close', () => { cancelDiscovery(); $('#side-api-key').value = ''; maskApiKey(); modelDraft = null; });
   }
@@ -761,8 +791,9 @@
     const independentPanel = $('#independent-model-panel'); library.append(independentPanel); independentPanel.hidden = false;
     $('.model-panel-heading', library).before($('#connection-tools-template').content.cloneNode(true));
     const modelLabel = $('label[for=side-api-model]', library); modelLabel.before($('#model-picker-template').content.cloneNode(true)); modelLabel.firstChild.textContent = '模型 ID（选中后自动填写，也可手动输入）';
-    $('#side-api-key', library).placeholder = '仅本次打开保留';
-    $('#model-dialog .model-preview-note p').textContent='主模型使用酒馆当前连接；副 API 使用浏览器直连 OpenAI 兼容接口。密钥仅保留在本页内存，刷新后需重填；备份不包含密钥。';
+    const editKey=element('button','','修改');editKey.id='edit-api-key';editKey.type='button';$('#toggle-api-key',library).before(editKey);
+    $('#side-api-key', library).placeholder = '填写一次，本浏览器记住';$('#api-key-hint',library).textContent='保存后刷新仍保留。默认锁定，点“修改”才编辑；JSON备份不带密钥。';
+    $('#model-dialog .model-preview-note p').textContent='主模型沿用酒馆连接；副 API 密钥单独保存在当前浏览器，刷新仍保留，JSON备份不包含密钥。';
     body.insertBefore(nav, $('.model-preview-note', body)); body.insertBefore(defaultPanel, $('.model-preview-note', body)); body.insertBefore(library, $('.model-preview-note', body));
     body.insertBefore($('#routing-template').content.cloneNode(true), $('.model-preview-note', body));
     $('#manage-routed-apis').addEventListener('click', () => selectModelTab('library'));
@@ -1058,7 +1089,7 @@
   function parseObject(raw){const clean=raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'');try{return JSON.parse(clean);}catch{const start=clean.indexOf('{'),end=clean.lastIndexOf('}');if(start>=0&&end>start){try{return JSON.parse(clean.slice(start,end+1));}catch{}}return null;}}
   async function generateComments(floor,auto=false){
     const key='roast:'+state.active;if(!liveSnapshot.binding||Host.taskActive('autoRoastStatus',key))return;
-    const rec=record(),binding=liveSnapshot.binding,roomId=state.active,groups=commentPlan(),source=fullStory().find(m=>m.floor===floor);
+    const rec=record(),binding=liveSnapshot.binding,roomId=state.active,groups=commentPlan(),source=fullStory().find(m=>m.floor===floor),progressAtStart=record().autoProgress||0;
     if(!source)return;if(groups.some(g=>g.source==='unconfigured'))return toast('有读者尚未配置有效连接。');
     if(auto&&state.autoRequests+groups.length>state.settings.quota)return toast('自动请求额度已用完，新剧情会攒着。');
     let added=0;const batch='batch-'+Date.now()+'-'+(++uid);
@@ -1076,10 +1107,10 @@
           await save();task.check();if(state.active===roomId)renderComments();
         }));
       });
-      if(!added)throw new Error('模型未返回有效的读者评论。');rec.read=Math.max(rec.read,floor);rec.autoProgress=0;rec.readFingerprint=JSON.stringify(fullStory().filter(m=>m.floor<=floor).slice(-2).map(m=>[m.floor,m.text,m.swipe]));await save();
+      if(!added)throw new Error('模型未返回有效的读者评论。');rec.read=Math.max(rec.read,floor);rec.autoProgress=Math.max(0,(rec.autoProgress||0)-progressAtStart);rec.readFingerprint=JSON.stringify(fullStory().filter(m=>m.floor<=floor).slice(-2).map(m=>[m.floor,m.text,m.swipe]));await save();
       if(state.active===roomId){renderComments();refresh();if(!drawerVisible())startFloats(rec.comments.filter(c=>c.batch===batch));}
-    }catch(error){if(state.active===roomId)toast(error.message+' 不会自动重试。');}
-    finally{refresh();}
+    }catch(error){if(state.active===roomId){followNotice='吐槽生成失败 · '+error.message;toast(error.message+' 不会自动重试。');}}
+    finally{refresh();if(state.active===roomId&&autoFloor!==null)setTimeout(maybeAutoFollow,0);}
   }
   async function generateSummary(){
     const rec=record(),roomId=state.active,binding=liveSnapshot.binding,key='summary:'+roomId,floor=rec.read;
@@ -1101,9 +1132,10 @@
   function applySnapshot(snap,kind,detail){
     if(kind==='tasks'){liveSnapshot.busy=snap.busy;renderTaskStatus();return;}
     liveSnapshot=snap;if(snap.binding){STORIES[snap.roomId]={title:snap.title,character:snap.character,subtitle:'',chapter:'',beats:[],base:snap.messages};let rec=state.stories[snap.roomId];if(!rec)rec=state.stories[snap.roomId]={roomId:snap.roomId,sourceId:snap.roomId,characterId:snap.characterId,chatId:snap.chatId,bindingKey:snap.binding,title:snap.character+' · '+snap.chatId,renamed:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),read:-1,advances:0,autoProgress:0,buddyPersona:state.settings.persona,messages:[],comments:[],draft:'',replyDrafts:{}};
-      if(state.active!==snap.roomId){autoFloor=null;stopRoomWork();state.active=snap.roomId;selectedFloor='all';selectedType='all';const buddy=rec.buddyPersona;if(PERSONAS[buddy]){state.settings.persona=buddy;const p=profileFor(buddy);state.settings.name=p.name;state.settings.prompt=p.prompt;}renderCurrentRoom();}
+      if(state.active!==snap.roomId){autoFloor=null;followNotice='';stopRoomWork();state.active=snap.roomId;selectedFloor='all';selectedType='all';const buddy=rec.buddyPersona;if(PERSONAS[buddy]){state.settings.persona=buddy;const p=profileFor(buddy);state.settings.name=p.name;state.settings.prompt=p.prompt;}renderCurrentRoom();}
       const last=snap.messages.at(-1)?.floor??-1;if(rec.read>last){rec.read=last;rec.summary=generateNoteData();}const proof=JSON.stringify(snap.messages.filter(m=>m.floor<=rec.read).slice(-2).map(m=>[m.floor,m.text,m.swipe]));if(rec.readFingerprint&&rec.readFingerprint!==proof){rec.summary=generateNoteData();rec.read=Math.max(-1,Math.min(rec.read,last)-1);delete rec.readFingerprint;}
-      if(kind==='rendered'){rec.autoProgress++;autoFloor=detail.floor;}if((kind==='generation-end'||kind==='rendered')&&autoFloor!==null&&state.settings.enabled&&state.settings.mode==='auto'&&rec.autoProgress>=state.settings.frequency){autoFloor=null;setTimeout(()=>{if(liveSnapshot.binding===snap.binding)catchup(true);},100);}
+      if(kind==='rendered'){rec.autoProgress++;autoFloor=detail.floor;}
+      if(kind==='generation-end'||kind==='rendered')setTimeout(()=>{if(liveSnapshot.binding===snap.binding)maybeAutoFollow();},0);
     }else{stopRoomWork();state.active='';$('#workspace').classList.add('reader-hidden');}
     if(kind==='preferences'){state.settings={...state.settings,...Host.prefs()};if(!state.settings.enabled){pausePending();flush();Host.close();}}refresh();save();
     if(kind==='open'){if(detail?.action==='settings')openSettings();else if(detail?.action==='floor')openComments(detail.floor,detail.commentId);else if(detail?.action==='private'){openReader();selectView('private');}else openComments();}
