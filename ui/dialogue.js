@@ -2,8 +2,8 @@
   'use strict';
   function normalizeMessages(items) {
     const clean = items.map(item => typeof item === 'string' ? item : typeof item?.text === 'string' ? item.text : '').map(text => text.trim()).filter(Boolean);
-    if (clean.length <= 5) return clean;
-    return [...clean.slice(0, 4), clean.slice(4).join('\n')];
+    if (clean.length <= 4) return clean;
+    return [...clean.slice(0, 3), clean.slice(3).join('\n')];
   }
   function parse(raw) {
     if (typeof raw !== 'string' || !raw.trim()) return [];
@@ -19,6 +19,6 @@
     }
     finish() { if (this.ended) return; this.ended = true; const text = this.buffer.trim(); this.buffer = ''; if (text) this.onMessage(text); }
   }
-  function delay(text) { const chars = [...String(text)].length; return Math.min(2400, Math.max(500, 440 + chars * 28)); }
+  function delay(text) { const chars = [...String(text)].length; return Math.min(1350, Math.max(550, 440 + chars * 20)); }
   window.ObserverDialogue = Object.freeze({ parse, normalizeMessages, DelimitedReceiver, delay });
 })();

@@ -18,13 +18,13 @@
     rows.cache.push(...modelCaches);
     rows.settings.push({ id: 'app', data: { version: 2, active: state.active, settings, requests: state.requests, autoRequests: state.autoRequests, storageInitialized: true } });
     for (const [roomId, rec] of Object.entries(state.stories)) {
-      const { messages = [], comments = [], summary, draft = '', replyDrafts = {}, pendingPrivate, incomingReply, lastPrivateRequest, ...meta } = rec;
+      const { messages = [], comments = [], summary, draft = '', replyDrafts = {}, buddyStates = {}, pendingPrivate, incomingReply, lastPrivateRequest, ...meta } = rec;
       rows.rooms.push({ ...clone(meta), id: roomId, roomId });
       messages.forEach((data, order) => rows.buddy_chats.push({ id: [roomId, data.id], roomId, order, data: clone(data) }));
       comments.forEach((data, order) => rows.bubbles.push({ id: [roomId, data.id], roomId, order, data: clone(data) }));
       if (summary) rows.summaries.push({ id: [roomId, 'story'], roomId, kind: 'story', data: clone(summary) });
       if (lastPrivateRequest) rows.summaries.push({ id: [roomId, 'last-request'], roomId, kind: 'last-request', data: clone(lastPrivateRequest) });
-      if (draft || Object.values(replyDrafts).some(Boolean) || pendingPrivate || incomingReply) rows.cache.push({ id: [roomId, 'drafts'], roomId, kind: 'drafts', data: clone({ draft, replyDrafts, pendingPrivate, incomingReply }) });
+      if (draft || Object.keys(buddyStates).length || Object.values(replyDrafts).some(Boolean) || pendingPrivate || incomingReply) rows.cache.push({ id: [roomId, 'drafts'], roomId, kind: 'drafts', data: clone({ draft, replyDrafts, buddyStates, pendingPrivate, incomingReply }) });
     }
     return rows;
   }
@@ -111,6 +111,7 @@
       if (row.kind === 'model-list' && (!Array.isArray(row.data.models) || row.data.models.some(v => typeof v !== 'string') || typeof row.data.modelsFor !== 'string')) throw new Error('模型列表缓存无效。');
       if (row.kind === 'drafts' && (typeof row.data.draft !== 'string' || !object(row.data.replyDrafts))) throw new Error('草稿格式无效。');
       const pending = row.data.pendingPrivate;
+      if(row.data.buddyStates!==undefined){if(!object(row.data.buddyStates))throw new Error('搭子草稿格式无效。');for(const [id,thread] of Object.entries(row.data.buddyStates)){if(!safeId(id)||!object(thread)||typeof thread.draft!=='string')throw new Error('搭子草稿格式无效。');for(const packet of [thread.pendingPrivate,thread.inFlight])if(packet&&(!object(packet)||!Array.isArray(packet.texts)||packet.texts.some(t=>typeof t!=='string')||packet.persona!==id||!object(packet.profile)||!Array.isArray(packet.profile.tags)||!object(packet.route)))throw new Error('搭子待发消息无效。');}}
       if (pending && (!object(pending) || !Array.isArray(pending.texts) || pending.texts.some(t => typeof t !== 'string') || typeof pending.persona !== 'string' || !object(pending.profile) || !Array.isArray(pending.profile.tags) || !object(pending.route))) throw new Error('待发送私聊格式无效。');
       if (row.data.incomingReply && (typeof row.data.incomingReply.buffer !== 'string' || typeof row.data.incomingReply.name !== 'string')) throw new Error('接收残片格式无效。');
     }

@@ -2,12 +2,12 @@
   'use strict';
   function create({root,viewport,list,makeCard,allowed,motion}) {
     const media=matchMedia('(prefers-reduced-motion: reduce)'),holds=new Set();
-    const SIZE=6,REVEAL=800,DWELL=2000,INTERVAL=3000;
+    const SIZE=6,REVEAL=780,DWELL=2000,RESUME=2500,INTERVAL=3000;
     let items=[],arrivals=[],head=0,revealIndex=0,ready=false,moving=false,target=0,steps=0;
     let revealTimer=0,loopTimer=0,settleTimer=0,idleTimer=0,frame=0,started=0;
     const active=()=>!root.hidden&&allowed();
     const auto=()=>active()&&ready&&items.length>=3&&motion()&&!media.matches&&!document.hidden&&!holds.size;
-    const metrics=()=>{const first=list.firstElementChild;const h=first?.offsetHeight||54,gap=parseFloat(getComputedStyle(list).rowGap)||7;return {h,gap,stride:h+gap,base:(first?.offsetTop||4)+h*.56};};
+    const metrics=()=>{const first=list.firstElementChild;const h=first?.offsetHeight||54,gap=parseFloat(getComputedStyle(list).rowGap)||7;return {h,gap,stride:h+gap,base:(first?.offsetTop||4)+h*.58};};
     function stopMoving(){clearTimeout(settleTimer);settleTimer=0;if(moving){const top=viewport.scrollTop;moving=false;viewport.scrollTo({top,behavior:'instant'});} }
     function stopLoop(){clearTimeout(loopTimer);loopTimer=0;}
     function paint(){
@@ -25,8 +25,8 @@
     function markLatest(){const cards=[...list.children].map(s=>s.firstElementChild);const matches=cards.filter(c=>c.dataset.commentId===items.at(-1)?.id);const chosen=matches.find(c=>[1,2].includes(cards.indexOf(c)))||matches.find(c=>cards.indexOf(c)<4)||matches[0];for(const card of cards)card.classList.toggle('is-latest',card===chosen);}
     function layout(reset=true){
       if(!active()||!list.children.length)return;const {h,gap}=metrics(),count=list.children.length;
-      if(count>=4){viewport.classList.add('sliced');viewport.style.height=(h*2.88+gap*3)+'px';
-        if(reset){const first=list.children[ready?0:Math.max(0,count-4)];viewport.scrollTo({top:first.offsetTop+h*.56,behavior:'instant'});}
+      if(count>=4){viewport.classList.add('sliced');viewport.style.height=(h*2.84+gap*3)+'px';
+        if(reset){const first=list.children[ready?0:Math.max(0,count-4)];viewport.scrollTo({top:first.offsetTop+h*.58,behavior:'instant'});}
       }else{viewport.classList.remove('sliced');viewport.style.height=(count*h+Math.max(0,count-1)*gap+8)+'px';if(reset)viewport.scrollTo({top:0,behavior:'instant'});}
       paint();
     }
@@ -49,8 +49,8 @@
       settleTimer=setTimeout(()=>{if(moving){viewport.scrollTo({top:target,behavior:'instant'});finish();}},650);
     }
     function pause(reason){holds.add(reason);stopLoop();stopMoving();if(ready)root.dataset.phase='paused';root.dataset.paused=[...holds].join(' ');}
-    function resume(reason,delay=DWELL){holds.delete(reason);root.dataset.paused=[...holds].join(' ');if(!holds.size&&ready)schedule(delay);}
-    function manual(){if(!active())return;pause('manual');clearTimeout(idleTimer);idleTimer=setTimeout(()=>{idleTimer=0;resume('manual',0);},DWELL);}
+    function resume(reason,delay=RESUME){holds.delete(reason);root.dataset.paused=[...holds].join(' ');if(!holds.size&&ready)schedule(delay);}
+    function manual(){if(!active())return;pause('manual');clearTimeout(idleTimer);idleTimer=setTimeout(()=>{idleTimer=0;resume('manual',0);},RESUME);}
     function complete(){
       revealTimer=0;if(!active())return;ready=true;
       if(items.length>=3){head=Math.max(0,items.length-4);list.replaceChildren(...Array.from({length:SIZE},(_,i)=>slotFor(items[(head+i)%items.length])));markLatest();}
